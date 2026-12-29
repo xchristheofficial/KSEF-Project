@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SISAL-SENSE — Offline Sisal Fibre Yield Forecaster</title>
+<style>
+  body { font-family: Segoe UI, Roboto, Arial, sans-serif; background:#f4f1e8; color:#222; margin:0; }
+  header { background:#5a4a1f; color:#fff; padding:20px; }
+  header h1 { margin:0; font-size:21px; }
+  header p { margin:4px 0 0; font-size:13px; opacity:.9; }
+  .wrap { max-width:880px; margin:0 auto; padding:18px; }
+  .card { background:#fff; border-radius:10px; padding:18px; box-shadow:0 1px 5px rgba(0,0,0,.08); margin-bottom:16px; }
+  h2 { margin-top:0; color:#5a4a1f; font-size:18px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media(max-width:600px){ .grid{ grid-template-columns:1fr; } }
+  label { display:block; font-size:13px; font-weight:600; margin-bottom:3px; }
+  input, select { width:100%; padding:8px; border:1px solid #bbb; border-radius:7px; font-size:14px; box-sizing:border-box; }
+  button { margin-top:14px; background:#5a4a1f; color:#fff; border:none; padding:11px 20px; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; }
+  .big { font-size:28px; font-weight:800; color:#5a4a1f; }
+  .note { font-size:12px; color:#555; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border:1px solid #ddd; padding:6px; text-align:center; }
+  th { background:#efe9d6; }
+  .warn { background:#fff4d6; border-left:5px solid #d9a400; padding:10px; border-radius:6px; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌾 SISAL-SENSE</h1>
+  <p>Offline fibre-yield forecaster for sisal blocks in Taita Taveta County · Computer Science (Senior School)</p>
+</header>
+<div class="wrap">
+
+  <div class="warn">The model is trained on <b>simulated demo data</b> until you replace it with real field records. Results shown here are for testing the software, not for your KSEF conclusions.</div>
+
+  <div class="card">
+    <h2>1 · Forecast a block's next harvest</h2>
+    <div class="grid">
+      <div><label>Rain in last 30 days (mm)</label><input id="rain30" type="number" value="80"></div>
+      <div><label>Leaves per plant</label><input id="leaves" type="number" value="200"></div>
+      <div><label>Average leaf length (cm)</label><input id="leafLen" type="number" value="120"></div>
+      <div><label>Plant age (months)</label><input id="ageMonths" type="number" value="40"></div>
+      <div><label>Disease score (0 none – 3 severe)</label>
+        <select id="diseaseScore"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></div>
+      <div><label>Days since last harvest</label><input id="daysSinceHarvest" type="number" value="120"></div>
+    </div>
+    <button onclick="forecast()">Forecast yield ▶</button>
+    <div id="fOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Test the model (5-fold cross-validation)</h2>
+    <p class="note">Checks how well the model predicts unseen blocks, and whether it beats the simplest guess (always predicting the average).</p>
+    <button onclick="evaluate()">Run test ▶</button>
+    <div id="eOut"></div>
+  </div>
+
+  <p class="note" style="text-align:center">Runs 100% offline. Built for Kenyatta High School Mwatate, KSEF Computer Science.</p>
+</div>
+
+<script src="engine.js"></script>
+<script src="demo-data.js"></script>
+<script>
+  const SS = SisalSense;
+  const rows = SisalDemo.generateDemoRows(300, 11);
+  const model = SS.train(rows, 1.0);
+
+  function forecast() {
+    const r = {};
+    SS.FEATURES.forEach(f => r[f] = parseFloat(document.getElementById(f).value));
+    const y = SS.predict(model, r);
+    document.getElementById('fOut').innerHTML =
+      `<p>Forecast next harvest:</p><div class="big">${Math.max(0, Math.round(y)).toLocaleString()} kg/ha</div>
+       <p class="note">Based on the training data currently loaded. Replace the demo data with real records for a meaningful forecast.</p>`;
+  }
+
+  function evaluate() {
+    const cv = SS.crossValidate(rows, 5, 1.0, 42);
+    const base = SS.baselineMetrics(rows);
+    document.getElementById('eOut').innerHTML = `
+      <table>
+        <tr><th></th><th>MAE (kg/ha)</th><th>RMSE (kg/ha)</th><th>R²</th></tr>
+        <tr><td>Baseline (predict average)</td><td>${base.mae.toFixed(1)}</td><td>${base.rmse.toFixed(1)}</td><td>${base.r2.toFixed(3)}</td></tr>
+        <tr><td><b>SISAL-SENSE model</b></td><td><b>${cv.mae.toFixed(1)}</b></td><td><b>${cv.rmse.toFixed(1)}</b></td><td><b>${cv.r2.toFixed(3)}</b></td></tr>
+      </table>
+      <p class="note">MAE = average error in kg/ha. Lower is better. R² closer to 1 means better fit.</p>`;
+  }
+</script>
+</body>
+</html>
